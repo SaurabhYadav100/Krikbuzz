@@ -85,6 +85,11 @@ async def lifespan(_):
         await c.execute((ROOT/"app/schema.sql").read_text())
         await c.execute("INSERT INTO matches(id,name,state) VALUES('demo','Mumbai Mavericks vs Delhi Dynamos',$1) ON CONFLICT DO NOTHING", json.dumps(logic.new_state()))
         email, pw = os.getenv("ADMIN_EMAIL"), os.getenv("ADMIN_PASSWORD")
+        if os.getenv("RESET_ON_START") == "1": #Reset on restart server
+            await c.execute("DELETE FROM predictions WHERE match_id IN ('demo','replay')")
+            await c.execute("DELETE FROM balls WHERE match_id IN ('demo','replay')")
+            await c.execute("UPDATE matches SET state=$1 WHERE id='demo'", json.dumps(logic.new_state()))
+            await c.execute("""UPDATE matches SET state='{"innings":1,"over":0}' WHERE id='replay'""")
         if email and pw:
             await c.execute("INSERT INTO users(email,pw,name,role) VALUES($1,$2,'Admin','admin') ON CONFLICT DO NOTHING", email.lower(), hashed(pw))
     listener = await asyncpg.connect(DSN)
